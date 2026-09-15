@@ -91,8 +91,19 @@ def main() -> int:
 
     their_params = [(n, p) for n, p in theirs.named_parameters()
                     if not n.startswith("bertmodel.")]
-    our_params = [(n, p) for n, p in ours.named_parameters()
-                  if not n.startswith("encoder.")]
+    # `to_gate` 是我们加的 QKV 门控，MMSA 的 ALMT 没有。它在默认的
+    # gate_strength=0.0 下**够不到输出**（由 check_almt_gate_equivalence.py 以扰动
+    # 参数的方式断言），所以把它排除出这道逐张量比对是正确的——但**只排除它**，
+    # 而且要断言多出来的确实只有它，否则这道检查会被将来任何新增参数悄悄掏空。
+    ours_all = [(n, p) for n, p in ours.named_parameters()
+                if not n.startswith("encoder.")]
+    our_params = [(n, p) for n, p in ours_all if ".to_gate." not in n]
+    excluded = [n for n, _ in ours_all if ".to_gate." in n]
+    if len(ours_all) - len(our_params) != len(excluded):
+        print("FAIL: 排除逻辑自相矛盾")
+        return 1
+    if len(their_params) != len(our_params) and excluded:
+        print(f"    排除了 {len(excluded)} 个 to_gate 张量（我们的门控，MMSA 无）")
     if len(their_params) != len(our_params):
         print(f"FAIL: {len(their_params)} parameter tensors in MMSA's ALMT, "
               f"{len(our_params)} in ours")
@@ -116,7 +127,8 @@ def main() -> int:
         our_out = ours({"text_bert": text, "audio": audio, "vision": vision})["M"]
 
     difference = float((their_out - our_out).abs().max())
-    print(f"{len(their_params)} parameter tensors matched and copied")
+    print(f"{len(their_params)} parameter tensors matched and copied"
+          + (f"; {len(excluded)} to_gate tensors excluded" if excluded else ""))
     print(f"MMSA: {[round(float(v), 6) for v in their_out]}")
     print(f"ours: {[round(float(v), 6) for v in our_out]}")
     print(f"max abs difference: {difference:.3e}")

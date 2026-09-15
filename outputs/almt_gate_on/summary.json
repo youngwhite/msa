@@ -1,0 +1,195 @@
+{
+  "model": "almt",
+  "dataset": "CMU-MOSI",
+  "aligned": false,
+  "seeds": [
+    219
+  ],
+  "cli": {
+    "list_models": false,
+    "model": "almt",
+    "dataset": "mosi",
+    "unaligned": true,
+    "seeds": [
+      219
+    ],
+    "epochs": 200,
+    "batch_size": 64,
+    "lr": 0.0001,
+    "weight_decay": 0.0001,
+    "grad_clip": 1.0,
+    "clip_mode": "norm",
+    "optimizer": "adam",
+    "lr_schedule": "none",
+    "lr_schedule_factor": 0.1,
+    "lr_schedule_patience": 5,
+    "accumulate_steps": 1,
+    "patience": 32,
+    "select_on": "mse",
+    "select_reduction": "sample",
+    "model_arg": [
+      "gate_strength=1.0"
+    ],
+    "num_workers": 0,
+    "num_threads": null,
+    "device": "auto",
+    "deterministic": true,
+    "deterministic_warn_only": false,
+    "keep_checkpoint": false,
+    "run_group": "almt_gate_on",
+    "quiet": true,
+    "freeze_prefix": [],
+    "init_from": null,
+    "list_losses": false,
+    "contrastive": [],
+    "contrastive_lambda": 0.1,
+    "contrastive_arg": [],
+    "projection_dim": 64,
+    "weight_scheme": "equal",
+    "weight_window": 10,
+    "weight_floor": 0.05,
+    "favour": null,
+    "favour_target": 0.7,
+    "favour_end_fraction": 1.0,
+    "normalise_terms": true
+  },
+  "model_kwargs": {
+    "gate_strength": 1.0
+  },
+  "config": {
+    "epochs": 200,
+    "lr": 0.0001,
+    "weight_decay": 0.0001,
+    "grad_clip": 1.0,
+    "clip_mode": "norm",
+    "optimizer": "adam",
+    "lr_schedule": "none",
+    "lr_schedule_factor": 0.1,
+    "lr_schedule_patience": 5,
+    "accumulate_steps": 1,
+    "patience": 32,
+    "select_on": "mse",
+    "select_reduction": "sample",
+    "seed": 219,
+    "keep_checkpoint": false
+  },
+  "env": {
+    "python": "3.12.3",
+    "platform": "Linux-6.8.0-117-generic-x86_64-with-glibc2.35",
+    "machine": "x86_64",
+    "torch": "2.11.0+cu128",
+    "numpy": "2.5.1",
+    "transformers": "5.14.1",
+    "cuda_version": "12.8",
+    "cuda_available": true,
+    "mps_available": false,
+    "cpu": "12th Gen Intel(R) Core(TM) i9-12900K",
+    "cpu_capability": "AVX2",
+    "cpu_threads": 16,
+    "cudnn_version": 91900,
+    "cudnn_deterministic": true,
+    "cublas_workspace_config": ":4096:8",
+    "deterministic_algorithms": true,
+    "git": {
+      "commit": "22215ef8f142b7b5292f46cf58287211fd7be18a",
+      "dirty": false
+    },
+    "device": "cuda",
+    "device_description": "cuda:0 NVIDIA GeForce RTX 3090 (sm_86)"
+  },
+  "summary": {
+    "mae": {
+      "mean": 0.8436392275372157,
+      "std": 0.0,
+      "min": 0.8436392275372157,
+      "max": 0.8436392275372157,
+      "n": 1,
+      "per_seed": {
+        "219": 0.8436392275372157
+      }
+    },
+    "mse": {
+      "mean": 1.3513004646369553,
+      "std": 0.0,
+      "min": 1.3513004646369553,
+      "max": 1.3513004646369553,
+      "n": 1,
+      "per_seed": {
+        "219": 1.3513004646369553
+      }
+    },
+    "corr": {
+      "mean": 0.7137911002819923,
+      "std": 0.0,
+      "min": 0.7137911002819923,
+      "max": 0.7137911002819923,
+      "n": 1,
+      "per_seed": {
+        "219": 0.7137911002819923
+      }
+    },
+    "acc7": {
+      "mean": 0.40816326530612246,
+      "std": 0.0,
+      "min": 0.40816326530612246,
+      "max": 0.40816326530612246,
+      "n": 1,
+      "per_seed": {
+        "219": 0.40816326530612246
+      }
+    },
+    "acc5": {
+      "mean": 0.4650145772594752,
+      "std": 0.0,
+      "min": 0.4650145772594752,
+      "max": 0.4650145772594752,
+      "n": 1,
+      "per_seed": {
+        "219": 0.4650145772594752
+      }
+    },
+    "acc2_has0": {
+      "mean": 0.782798833819242,
+      "std": 0.0,
+      "min": 0.782798833819242,
+      "max": 0.782798833819242,
+      "n": 1,
+      "per_seed": {
+        "219": 0.782798833819242
+      }
+    },
+    "f1_has0": {
+      "mean": 0.783155476818205,
+      "std": 0.0,
+      "min": 0.783155476818205,
+      "max": 0.783155476818205,
+      "n": 1,
+      "per_seed": {
+        "219": 0.783155476818205
+      }
+    },
+    "acc2_non0": {
+      "mean": 0.7987804878048781,
+      "std": 0.0,
+      "min": 0.7987804878048781,
+      "max": 0.7987804878048781,
+      "n": 1,
+      "per_seed": {
+        "219": 0.7987804878048781
+      }
+    },
+    "f1_non0": {
+      "mean": 0.7998027907608596,
+      "std": 0.0,
+      "min": 0.7998027907608596,
+      "max": 0.7998027907608596,
+      "n": 1,
+      "per_seed": {
+        "219": 0.7998027907608596
+      }
+    }
+  },
+  "checksums": {
+    "219": "17dce837dc1e1645"
+  }
+}

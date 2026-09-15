@@ -15,7 +15,20 @@
 - **MOSEI 的维度与 MOSI 不同**：audio 74（MOSI 是 5）、vision 35（MOSI 是 20），split 16326/1871/4659
 - **特征经 `datasets/**/.f32cache/` 的 float32 内存映射旁路读取**（不入库，按需自动重建，见 `src/msa/features.py`）。pickle 里音视频是 float64，直接建张量会两份并存——MOSEI unaligned 实测峰值 22.9GB，把四次长任务喂给了内存看门狗。现在峰值 0.5GB、加载 1s。**MOSEI 的旁路占 8GB 磁盘**，当前余量已降到 15G，训练前先看余量
 - **`NOISE_FLOOR` 按数据集分层**（`check_acceptance.py`），**MOSEI 故意留空**——未测量的数据集会抛异常而不是回退到 MOSI 的值。那个地板是放宽判据的，借用别的数据集等于对判据做了一次没人测量过的改动。用 MOSEI 做验收前必须先测它自己的 LF-LSTM seed 方差
-- **换机器**：`bash scripts/setup.sh` 建环境 + 校验数据 + 跑闸门；完整步骤见 `docs/migration.md`
+- **换机器**：`bash scripts/setup.sh` 建环境 + 校验数据 + 跑闸门；完整步骤见 `docs/migration.md`。
+  **2026-09-15 起多一件必做的事，先于任何新实验**：跑
+  `investigations.md#almt-cross-machine` 里那条 ALMT 交叉检查。本机（第三台）实测
+  ALMT 比旧机器差 **0.07 MAE**、训练长度只有**四分之一**（best_epoch 58 → 10-15），
+  已按约定 6 用 `git worktree` 排除代码、归因环境但**未定位**。新机器落在哪一侧，
+  决定的是「全部 14 个模型的已入库数字是否还能当参照」——它们全部产自那台已不可用的机器。
+- **不要在仓库目录里用 `uv run`，一律加 `--no-project`。** 它会按 `pyproject.toml`
+  重同步 `.venv`（**不是** `requirements-lock.txt`），曾把 torch 升到本机驱动跑不动的
+  cu130、把 `transformers` 升过钉死的 5.14.1，共 19 个包。`check_env.py` 抓住了它。
+  见 `investigations.md#uv-run-resync`
+- **用 `git worktree` 跑对照时必须显式设 `PYTHONPATH=<worktree>/src`。** `.venv` 里
+  `msa` 是指向主仓库 `src` 的 editable 安装，不设的话 worktree 里的脚本会 import 到
+  **主仓库的**代码，跑出来与对照臂逐位相同——等于什么都没测。踩过一次，
+  见 `investigations.md#almt-cross-machine`
 - **参照环境**：`bash scripts/setup_mmsa_reference.sh` 重建 `.mmsa-reference/`（不入库，换机器必丢）。**不重建的代价是约定 5 的等价检查静默失效**——它 SKIP 时也记 PASS。路径解析在 `scripts/_reference_paths.py`，不需要 export 任何变量
 - `transformers` **钉死 5.14.1**（8 个 BERT 系模型要它）。跨大版本会改输出契约，`cenet.py` / `bert.py` 里的兼容分支就是证据；升级前先跑八个模型各一个 epoch 冒烟。理由见 `docs/decisions.md` 2026-08-01 那条
 

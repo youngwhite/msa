@@ -1,0 +1,172 @@
+{
+  "model": "almt",
+  "dataset": "CMU-MOSI",
+  "aligned": false,
+  "seeds": [
+    204
+  ],
+  "cli": {
+    "list_models": false,
+    "model": "almt",
+    "dataset": "mosi",
+    "unaligned": true,
+    "seeds": [
+      204
+    ],
+    "epochs": 200,
+    "batch_size": 64,
+    "lr": 0.0001,
+    "weight_decay": 0.0001,
+    "grad_clip": 1.0,
+    "clip_mode": "norm",
+    "optimizer": "adam",
+    "lr_schedule": "none",
+    "lr_schedule_factor": 0.1,
+    "lr_schedule_patience": 5,
+    "accumulate_steps": 1,
+    "patience": 32,
+    "select_on": "mse",
+    "model_arg": [],
+    "num_workers": 0,
+    "num_threads": null,
+    "device": "auto",
+    "deterministic": true,
+    "deterministic_warn_only": false,
+    "keep_checkpoint": false,
+    "run_group": "pre_gate_almt",
+    "quiet": true
+  },
+  "model_kwargs": {},
+  "config": {
+    "epochs": 200,
+    "lr": 0.0001,
+    "weight_decay": 0.0001,
+    "grad_clip": 1.0,
+    "clip_mode": "norm",
+    "optimizer": "adam",
+    "lr_schedule": "none",
+    "lr_schedule_factor": 0.1,
+    "lr_schedule_patience": 5,
+    "accumulate_steps": 1,
+    "patience": 32,
+    "select_on": "mse",
+    "seed": 204,
+    "keep_checkpoint": false
+  },
+  "env": {
+    "python": "3.12.3",
+    "platform": "Linux-6.8.0-117-generic-x86_64-with-glibc2.35",
+    "machine": "x86_64",
+    "torch": "2.11.0+cu128",
+    "numpy": "2.5.1",
+    "cuda_version": "12.8",
+    "cuda_available": true,
+    "mps_available": false,
+    "cpu_threads": 16,
+    "cudnn_version": 91900,
+    "cudnn_deterministic": true,
+    "cublas_workspace_config": ":4096:8",
+    "deterministic_algorithms": true,
+    "git": {
+      "commit": "41dc8d939d585a1f8342bf22cd13759b7d26d316",
+      "dirty": false
+    },
+    "device": "cuda",
+    "device_description": "cuda:0 NVIDIA GeForce RTX 3090 (sm_86)"
+  },
+  "summary": {
+    "mae": {
+      "mean": 0.8446723364766024,
+      "std": 0.0,
+      "min": 0.8446723364766024,
+      "max": 0.8446723364766024,
+      "n": 1,
+      "per_seed": {
+        "204": 0.8446723364766024
+      }
+    },
+    "mse": {
+      "mean": 1.2027754272864375,
+      "std": 0.0,
+      "min": 1.2027754272864375,
+      "max": 1.2027754272864375,
+      "n": 1,
+      "per_seed": {
+        "204": 1.2027754272864375
+      }
+    },
+    "corr": {
+      "mean": 0.7547530936123887,
+      "std": 0.0,
+      "min": 0.7547530936123887,
+      "max": 0.7547530936123887,
+      "n": 1,
+      "per_seed": {
+        "204": 0.7547530936123887
+      }
+    },
+    "acc7": {
+      "mean": 0.39504373177842567,
+      "std": 0.0,
+      "min": 0.39504373177842567,
+      "max": 0.39504373177842567,
+      "n": 1,
+      "per_seed": {
+        "204": 0.39504373177842567
+      }
+    },
+    "acc5": {
+      "mean": 0.44314868804664725,
+      "std": 0.0,
+      "min": 0.44314868804664725,
+      "max": 0.44314868804664725,
+      "n": 1,
+      "per_seed": {
+        "204": 0.44314868804664725
+      }
+    },
+    "acc2_has0": {
+      "mean": 0.793002915451895,
+      "std": 0.0,
+      "min": 0.793002915451895,
+      "max": 0.793002915451895,
+      "n": 1,
+      "per_seed": {
+        "204": 0.793002915451895
+      }
+    },
+    "f1_has0": {
+      "mean": 0.7935121290224865,
+      "std": 0.0,
+      "min": 0.7935121290224865,
+      "max": 0.7935121290224865,
+      "n": 1,
+      "per_seed": {
+        "204": 0.7935121290224865
+      }
+    },
+    "acc2_non0": {
+      "mean": 0.8109756097560976,
+      "std": 0.0,
+      "min": 0.8109756097560976,
+      "max": 0.8109756097560976,
+      "n": 1,
+      "per_seed": {
+        "204": 0.8109756097560976
+      }
+    },
+    "f1_non0": {
+      "mean": 0.8120918536713394,
+      "std": 0.0,
+      "min": 0.8120918536713394,
+      "max": 0.8120918536713394,
+      "n": 1,
+      "per_seed": {
+        "204": 0.8120918536713394
+      }
+    }
+  },
+  "checksums": {
+    "204": "94a2888e44f0f421"
+  }
+}
