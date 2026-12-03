@@ -16,11 +16,16 @@
 - **特征经 `datasets/**/.f32cache/` 的 float32 内存映射旁路读取**（不入库，按需自动重建，见 `src/msa/features.py`）。pickle 里音视频是 float64，直接建张量会两份并存——MOSEI unaligned 实测峰值 22.9GB，把四次长任务喂给了内存看门狗。现在峰值 0.5GB、加载 1s。**MOSEI 的旁路占 8GB 磁盘**，当前余量已降到 15G，训练前先看余量
 - **`NOISE_FLOOR` 按数据集分层**（`check_acceptance.py`），**MOSEI 故意留空**——未测量的数据集会抛异常而不是回退到 MOSI 的值。那个地板是放宽判据的，借用别的数据集等于对判据做了一次没人测量过的改动。用 MOSEI 做验收前必须先测它自己的 LF-LSTM seed 方差
 - **换机器**：`bash scripts/setup.sh` 建环境 + 校验数据 + 跑闸门；完整步骤见 `docs/migration.md`。
-  **2026-09-15 起多一件必做的事，先于任何新实验**：跑
-  `investigations.md#almt-cross-machine` 里那条 ALMT 交叉检查。本机（第三台）实测
-  ALMT 比旧机器差 **0.07 MAE**、训练长度只有**四分之一**（best_epoch 58 → 10-15），
-  已按约定 6 用 `git worktree` 排除代码、归因环境但**未定位**。新机器落在哪一侧，
-  决定的是「全部 14 个模型的已入库数字是否还能当参照」——它们全部产自那台已不可用的机器。
+  **换机器后检查 ALMT**：用 `almt_mosi` 的原参数（取自 `reproduce_all.sh`）跑 seeds 42-51，再跑
+  `check_acceptance.py`。命令见 `investigations.md#almt-cross-machine`。2026-09-15 记下的「0.07 MAE
+  跨机器差异」**已于 2026-12-04 查明是配置差异**：旧命令漏了 `--optimizer adamw --lr-schedule
+  warmup_cosine --grad-clip 0`。用原配置在第四台机器（GB10）上跑，验收全过，已入库数字仍可当参照。
+  **与入库组比较前，先从 `result.json` 的 `config` 逐项核对配置。**
+- **第四台机器（GB10，2026-12-03 起）**：sm_121、aarch64、统一内存，与 vLLM 服务共用。torch 2.11.0+cu128
+  可以直接用。`~/.cache/huggingface` 归 root 所有，必须设
+  `HF_HOME=/home/impulse/work/wang/models/hf_home`，否则 3 道 BERT 闸门会报 PermissionError。
+  长任务用 `systemd-run --user`，并给 CUDA 内存设上限。数据集从 HF 镜像 `tamb2203579/CMU-MOSI|MOSEI`
+  下载（sha256 一致；Drive 有配额限制）。
 - **不要在仓库目录里用 `uv run`，一律加 `--no-project`。** 它会按 `pyproject.toml`
   重同步 `.venv`（**不是** `requirements-lock.txt`），曾把 torch 升到本机驱动跑不动的
   cu130、把 `transformers` 升过钉死的 5.14.1，共 19 个包。`check_env.py` 抓住了它。

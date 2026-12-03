@@ -2626,6 +2626,12 @@ README 自己也写着 "Code: we will open the source codes in the future"——
 
 **2026-09-15。** 做 QKV 门控消融时撞见的。**已排除代码，归因为机器/环境，但具体原因未定位。**
 
+> **2026-12-04 更正：这不是跨机器差异，是配置差异。** 下表三行用的不是同一套训练配置——
+> `almt_mosi` 是 AdamW + `warmup_cosine` + 不裁剪梯度（`reproduce_all.sh` 里的那条），
+> 后两行和下面「对下一台机器的要求」里的命令都是默认的 Adam + 无调度 + `grad_clip 1.0`。
+> 在 GB10 上用原配置跑同样的 seeds 42-51，验收判据全过（见本节末）。**以下原文保留，
+> 但其中「归因为机器」的判断不成立。**
+
 ### 现象
 
 | 配置 | valid MAE | best_epoch 中位 | 单 seed 耗时 |
@@ -2674,6 +2680,21 @@ editable 安装，于是 worktree 里的 `train.py` import 到了**主仓库的�
     --run-group almt_crosscheck
 ```
 
+> **2026-12-04：上面这条命令漏了 `--optimizer adamw --lr-schedule warmup_cosine --grad-clip 0`，
+> 跑出来的不是 `almt_mosi` 的配置，拿它和 `almt_mosi` 比没有意义。** 换机器后要检查 ALMT，
+> 用与入库组完全相同的参数（取自 `reproduce_all.sh` 的 `almt_mosi`）：
+>
+> ```bash
+> .venv/bin/python scripts/train.py --model almt --unaligned --device cuda --optimizer adamw \
+>     --lr 1e-4 --weight-decay 1e-4 --batch-size 64 --grad-clip 0 --lr-schedule warmup_cosine \
+>     --epochs 200 --patience 32 --select-on mse --seeds 42 43 44 45 46 47 48 49 50 51 \
+>     --run-group almt_mosi_<机器名>
+> ```
+>
+> 然后跑 `check_acceptance.py almt_mosi_<机器名> --model almt`。
+
+以下为原文：
+
 拿它与本文件上表的三行比：
 
 - **若新机器回到 0.715 / best_epoch≈58** → 差异由本机特有的环境造成，值得回头定位
@@ -2683,3 +2704,47 @@ editable 安装，于是 worktree 里的 `train.py` import 到了**主仓库的�
   模型的已入库数字——它们全部产自那台已不可用的机器。
 
 无论哪一种，**不要为了让数字对上去改代码**（约定 6 末句）。
+
+### 第四台机器（GB10）：差异来自配置，不是机器（2026-12-04）
+
+**先记一个我自己犯的错。** 我先按上面那条（漏参数的）命令跑了 `almt_crosscheck`
+（seeds 200-204）：valid MAE 0.7945 ± 0.0198，best_epoch 中位 18。它与 3090 那台吻合，
+于是我写下了「旧机器才是偏离的一侧，建议两侧一起重立基线」，并在本地提交了。
+准备重立时去读 `reproduce_all.sh`，才发现三组配置根本不一样：
+
+| 组 | optimizer | lr_schedule | grad_clip |
+|---|---|---|---|
+| `almt_mosi`（旧机器 5070 Ti，入库） | adamw | warmup_cosine | 0 |
+| `pre_gate_almt` / `almt_gate_off`（3090） | adam | none | 1.0 |
+| `almt_crosscheck`（GB10） | adam | none | 1.0 |
+
+（逐 `result.json` 的 `config` 核对。）**3090 和 GB10 吻合，只是因为它们跑的是同一套错误配置。**
+
+**判定实验**：在 GB10 上用 `almt_mosi` 的原参数跑同样的 seeds 42-51（`almt_mosi_gb10`，
+commit `0bc595f`，干净工作树）：
+
+| 指标 | GB10（n=10） | 旧机器同 seeds（n=10） | Welch t / p |
+|---|---|---|---|
+| test MAE | 0.7592 ± 0.0317 | 0.7404 ± 0.0192 | 1.61 / 0.129 |
+| test Corr | 0.7827 ± 0.0093 | 0.7853 ± 0.0083 | −0.66 / 0.516 |
+| test Acc-2 (non0) | 0.8329 ± 0.0129 | 0.8369 ± 0.0087 | |
+| test Acc-7 | 0.4392 ± 0.0174 | 0.4417 ± 0.0149 | |
+| valid MAE | 0.7109 ± 0.0250 | 0.7151 ± 0.0143 | |
+| best_epoch 中位 | 31.5（9–110） | 58 | |
+
+`check_acceptance.py almt_mosi_gb10 --model almt`：**七项全 pass，VERDICT: reproduced**
+（对 MMSA 代码参照的 MAE 缺口 +0.0053，0.5 SE）。
+
+**结论：**
+
+1. 那 0.07–0.08 MAE 的差距**是配置造成的**。旧机器的 ALMT 数字仍然成立，可以继续当参照。
+2. **「全部 14 个模型的已入库数字是否还能当参照」这个担忧，至少在 ALMT 这一个证据上撤回。**
+   跨机器在单 seed 和哈希层面确实不一致（`#cross-machine-hash`），但多 seed 的分布对得上——
+   这正是 README 里「跨机器请比均值与标准差」那条该有的样子。
+3. 机器差异仍然存在，只是小于噪声：逐 seed 的 best_epoch 完全不同（如 seed 46 是 12 → 110），
+   test MAE 均值高 0.019 但不显著。
+4. 第三台机器的门控消融（`almt_gate_on` / `almt_gate_off`）**两臂用的是同一套配置**，
+   所以门控的组内比较不受这个错误影响；只有「它与 `almt_mosi` 的比较」作废。
+
+**教训**：对照组的配置要从 `result.json` 的 `config` 逐项核对，不能信文档里抄来的命令——
+这次的错误命令在交接文档里存在了将近三个月，还被列为「换机器第一件事」。

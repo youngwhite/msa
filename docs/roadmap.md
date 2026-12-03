@@ -393,3 +393,22 @@ n=20   0.0310    0.0039
 换机器后先量。MOSEI 的 float32 旁路要 **8GB**（派生、按需自动重建，已在本机删除以腾
 空间）；MOSEI 数据本身 18GB，MOSI 879MB。本机后期一直在 8-9G 余量上运行，多次逼近
 红线——`check_all.sh` 每次都会报余量，低于 3G 转红。
+
+## 第四台机器（GB10）接手（2026-12-04）
+
+- **环境**：NVIDIA GB10（sm_121，aarch64，统一内存 121G，与 vLLM 服务共用）。
+  torch 2.11.0+cu128 可以直接用（它的 arch list 只到 sm_120，但在 sm_121 上能跑），版本与前几台相同。
+  **12 道闸门全绿**。
+- **数据**：MMSA 的 Google Drive 文件「Quota exceeded」。HF 镜像 `tamb2203579/CMU-MOSI`、
+  `tamb2203579/CMU-MOSEI` 的 LFS sha256 与 `DatasetSpec.file_sha256` 完全一致，所以从镜像下载。
+  `fetch_dataset.sh` 尚未加这条后备路径。
+- **ALMT 交叉检查已做，结论是「那个跨机器差异其实是配置差异」**：交接文档里的检查命令漏了
+  `--optimizer adamw --lr-schedule warmup_cosine --grad-clip 0`。用 `almt_mosi` 的原配置在本机跑
+  seeds 42-51（`almt_mosi_gb10`），test MAE 0.7592 ± 0.0317，对旧机器的 0.7404 ± 0.0192 不显著（p=0.13），
+  **验收判据七项全过**。详见 [`investigations.md#almt-cross-machine`](investigations.md#almt-cross-machine) 末节。
+- **因此「两侧一起重立基线」失去了主要理由**：旧机器的数字仍然可以当参照。是否重立仍待人拍板。
+- **共享机器的纪律**：长任务用 `systemd-run --user`，并通过 `torch.cuda.set_per_process_memory_fraction`
+  给 CUDA 内存设上限（统一内存，OOM 会波及别人的服务）。
+- **`~/.cache/huggingface` 归 root 所有**（vLLM 容器）。不设 `HF_HOME` 的话，3 道 BERT 相关闸门
+  （almt gate degeneracy、almt / mmim equivalence）会以 PermissionError 失败——这是环境问题，不是回归。
+  本机一律设 `HF_HOME=/home/impulse/work/wang/models/hf_home`。
