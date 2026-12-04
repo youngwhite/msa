@@ -19,6 +19,7 @@ from torch.utils.data import DataLoader
 
 from msa.config import PROJECT_ROOT, get_dataset_spec
 from msa.data import SPLITS, MMSADataset, check_matches_spec, load_pickle
+from msa.losses import task as task_losses
 from msa.metrics import METRIC_KEYS, eval_sentiment
 from msa.models.functional import masked_mean
 from msa.models.lf_lstm import _ModalityEncoder
@@ -152,6 +153,41 @@ def check_pooling() -> None:
           f"ratio {ratio[0]:.4f}, expected {2/6:.4f}")
     check("both pooling modes agree when nothing is padded",
           torch.allclose(masked_mean(x[1:], lengths[1:]), masked_mean(x[1:], None)))
+
+
+def check_label_weighted_loss(spec) -> None:
+    """decisions.md 2026-09-15: uniform must be the old path exactly; the weighted
+    formula must be sum a*l / sum a; inv_freq must come from the training split."""
+    print("\n== label-weighted task loss ==")
+    import torch.nn.functional as F
+    g = torch.Generator().manual_seed(0)
+    pred = torch.randn(37, generator=g)
+    y = torch.clamp(torch.randn(37, generator=g) * 1.5, -3, 3)
+    for loss, ref in (("l1", F.l1_loss(pred, y)), ("mse", F.mse_loss(pred, y)),
+                      ("huber", F.huber_loss(pred, y, delta=1.0))):
+        got = task_losses.task_loss(pred, y, loss, "uniform")
+        check(f"uniform x {loss} is bit-identical to torch's mean {loss}",
+              torch.equal(got, ref), f"{got.item()!r} vs {ref.item()!r}")
+    a = 1.0 + 0.5 * y.abs()
+    want = (a * (pred - y).abs()).sum() / a.sum()
+    got = task_losses.task_loss(pred, y, "l1", "abs", k=0.5)
+    check("abs x l1 equals sum a|e| / sum a", torch.allclose(got, want))
+    edge = torch.tensor([-2.0, -1.999, 0.0, 1.999, 2.0, 3.0])
+    w = task_losses.label_weights(edge, "tail", 1.0, None)
+    check("tail weights |y|>=2 (inclusive) and nothing else",
+          w.tolist() == [2.0, 1.0, 1.0, 1.0, 2.0, 2.0], f"{w.tolist()}")
+    check("Acc-7 bins: round, clip to [-3, 3], shift to 0..6",
+          task_losses.label_bins(torch.tensor([-3.4, -2.6, -0.4, 0.4, 2.6, 3.0])).tolist()
+          == [0, 0, 3, 3, 6, 6])
+    train = MMSADataset(spec, "train", aligned=False).labels
+    table = task_losses.inv_freq_table(train)
+    mean_w = table[task_losses.label_bins(train.float())].mean().item()
+    counts = torch.bincount(task_losses.label_bins(train.float()), minlength=7)
+    check("inv_freq weights average to 1 over the training split",
+          abs(mean_w - 1.0) < 1e-5, f"mean {mean_w:.6f}")
+    check("inv_freq: the rarer bin gets the larger weight",
+          bool(((counts[:, None] < counts[None, :]) <= (table[:, None] > table[None, :])).all()),
+          f"counts {counts.tolist()} table {[round(v, 3) for v in table.tolist()]}")
 
 
 def check_metrics() -> None:
@@ -291,6 +327,7 @@ def main() -> None:
     check_encoder_masking()
     check_pooling()
     check_metrics()
+    check_label_weighted_loss(spec)
     check_summary_convention()
     check_aggregate_statistics()
     check_loader_order(spec)

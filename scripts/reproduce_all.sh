@@ -5,6 +5,7 @@
 #   bash scripts/reproduce_all.sh                  # everything, serially
 #   bash scripts/reproduce_all.sh tfn_mosi_masked  # one group
 #   bash scripts/reproduce_all.sh --list           # what the groups are
+#   bash scripts/reproduce_all.sh --args <group>   # one group's train.py arguments
 #   JOBS=auto bash scripts/reproduce_all.sh        # seeds in parallel, per-group limit
 #   JOBS=3 bash scripts/reproduce_all.sh lmf_mosi  # explicit degree
 #
@@ -114,6 +115,14 @@ RUN_GROUPS+=(
     ldclconfirm_mosei_label_dcl
     mmim_diag_mosei_unaligned_on_mmsasel
 )
+# The label-weighting 4x3 factorial (decisions.md 2026-09-15, with the 2026-12-04
+# addendum that fixed its open constants). Twelve contrast-off cells named
+# lw_<weighting>_<loss>, plus contrastive MMIM on the same seeds as the line to
+# beat. All thirteen run on one machine (decisions.md 2026-12-04).
+for _w in uniform abs inv_freq tail; do
+    for _l in l1 mse huber; do RUN_GROUPS+=("lw_${_w}_${_l}"); done
+done
+RUN_GROUPS+=(lw_contrast_on)
 
 # TFN reproduces MMSA's reported MOSI result, so those groups use MMSA's
 # hyper-parameters (lr 1e-3, no weight decay) rather than this repo's defaults.
@@ -127,6 +136,9 @@ SELF_MM_MOSI="--model self_mm --unaligned --device cuda --lr 1e-3 --weight-decay
 TFN_BACKBONE="--model tfn --unaligned --lr 1e-3 --weight-decay 0"
 WEIGHT_SEEDS=$(seq -s' ' 100 119)
 CONFIRM_SEEDS=$(seq -s' ' 120 139)
+#: Label-weighting factorial: disjoint from every earlier batch.
+LW_SEEDS=$(seq -s' ' 300 319)
+LW_BACKBONE="--model mmim --dataset mosi --unaligned --seeds $LW_SEEDS"
 COMBO="--contrastive hcl infonce simsiam supcon --contrastive-lambda 0.1"
 
 args_for() {
@@ -370,6 +382,12 @@ args_for() {
     # seeds — a check on how much of any residual gap is just the seed draw.
     tfn_mosi_mmsaseeds)
         echo "--model tfn --unaligned --seeds 1111 1112 1113 1114 1115 --device cuda --lr 1e-3 --weight-decay 0 --grad-clip 0 --epochs 200 --model-arg use_lengths=False --model-arg mask_pooling=False" ;;
+    lw_contrast_on)
+        echo "$LW_BACKBONE" ;;
+    lw_*)
+        # lw_<weighting>_<loss>; the weighting may itself contain an underscore.
+        local rest=${1#lw_}
+        echo "$LW_BACKBONE --model-arg contrast=False --model-arg label_weighting=${rest%_*} --model-arg task_loss=${rest##*_}" ;;
     *)  return 1 ;;
     esac
 }
@@ -381,7 +399,7 @@ args_for() {
 jobs_for() {
     case "$1" in
     mult_mosi|mult_mosi_posenc) echo 2 ;;      # ~5.6 GB each
-    misa_mosi|self_mm_mosi|text_bert_mosi|cenet_mosi|tetfn_mosi|bert_mag_mosi|mmim_mosi|almt_mosi) echo 2 ;;   # fine-tuned BERT
+    misa_mosi|self_mm_mosi|text_bert_mosi|cenet_mosi|tetfn_mosi|bert_mag_mosi|mmim_mosi|almt_mosi|lw_*) echo 2 ;;   # fine-tuned BERT
     *) echo 4 ;;                                # the frozen-feature models are small
     esac
 }
@@ -391,6 +409,12 @@ JOBS=${JOBS:-1}   # JOBS=n runs n seeds concurrently; JOBS=auto uses jobs_for()
 
 if [ "$WANTED" = "--list" ]; then
     printf '%s\n' "${RUN_GROUPS[@]}"
+    exit 0
+fi
+# --args <group>: print the train.py arguments for one group, so other drivers
+# (scripts/run_label_weighting.sh) reuse the single definition here.
+if [ "$WANTED" = "--args" ]; then
+    args_for "${2:?--args needs a group}" || { echo "unknown group: $2" >&2; exit 1; }
     exit 0
 fi
 

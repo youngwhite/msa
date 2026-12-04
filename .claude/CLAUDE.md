@@ -24,7 +24,11 @@
 - **第四台机器（GB10，2026-12-03 起）**：sm_121、aarch64、统一内存，与 vLLM 服务共用。torch 2.11.0+cu128
   可以直接用。`~/.cache/huggingface` 归 root 所有，必须设
   `HF_HOME=/home/impulse/work/wang/models/hf_home`，否则 3 道 BERT 闸门会报 PermissionError。
-  长任务用 `systemd-run --user`，并给 CUDA 内存设上限。数据集从 HF 镜像 `tamb2203579/CMU-MOSI|MOSEI`
+  **NVRTC 必须升到 12.9**（`pip install nvidia-cuda-nvrtc-cu12==12.9.86`）：cu128 自带的 NVRTC 12.8
+  不认识 sm_121，凡是走 JIT 的算子（MMIM 的 `torch.logdet`）都会报 `invalid value for --gpu-architecture`。
+  torch 本体不动，`env` 里记录的 torch / CUDA 版本因此与前几台机器一致。
+  长任务用 `systemd-run --user`，并给 CUDA 内存设上限
+  （`PYTORCH_CUDA_ALLOC_CONF=per_process_memory_fraction:0.15` 能传到子进程，已实测）。数据集从 HF 镜像 `tamb2203579/CMU-MOSI|MOSEI`
   下载（sha256 一致；Drive 有配额限制）。
 - **不要在仓库目录里用 `uv run`，一律加 `--no-project`。** 它会按 `pyproject.toml`
   重同步 `.venv`（**不是** `requirements-lock.txt`），曾把 torch 升到本机驱动跑不动的

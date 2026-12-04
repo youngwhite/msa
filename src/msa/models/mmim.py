@@ -48,6 +48,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from ..config import DatasetSpec
+from ..losses import task as task_losses
 from ..registry import register_model
 from .base import MSAModel
 from .bert import BertTextEncoder
@@ -175,8 +176,15 @@ class MMIM(MSAModel):
 
     @classmethod
     def build(cls, spec: DatasetSpec, **kwargs) -> MSAModel:
-        return cls(text_dim=spec.text_dim, audio_dim=spec.audio_dim,
-                   vision_dim=spec.vision_dim, **kwargs)
+        model = cls(text_dim=spec.text_dim, audio_dim=spec.audio_dim,
+                    vision_dim=spec.vision_dim, **kwargs)
+        if model.label_weighting == "inv_freq":
+            # The histogram comes from the training split only. Loading labels
+            # draws no random numbers, so the seeded RNG stream is untouched.
+            from ..data import MMSADataset
+            labels = MMSADataset(spec, "train", aligned=False).labels
+            model._inv_freq_table = task_losses.inv_freq_table(labels)
+        return model
 
     def __init__(
         self,
@@ -204,9 +212,21 @@ class MMIM(MSAModel):
         contrast: bool = True,
         pretrained: str = "bert-base-uncased",
         finetune: bool = True,
+        task_loss: str = "l1",
+        label_weighting: str = "uniform",
+        weight_k: float = 1.0,
+        huber_delta: float = 1.0,
     ) -> None:
         super().__init__()
         self.alpha, self.beta = alpha, beta
+        # The label-weighted task loss (decisions.md 2026-09-15). The defaults are
+        # the old code path exactly: losses.task routes uniform x l1 to F.l1_loss.
+        task_losses.validate(task_loss, label_weighting)
+        self.task_loss, self.label_weighting = task_loss, label_weighting
+        self.weight_k, self.huber_delta = weight_k, huber_delta
+        self._inv_freq_table: torch.Tensor | None = None
+        self._term_sums: dict[str, float] = {}
+        self._term_seen = 0
         self.mem_size, self.add_va, self.contrast = mem_size, add_va, contrast
 
         self.encoder = BertTextEncoder(pretrained, finetune)
@@ -259,6 +279,27 @@ class MMIM(MSAModel):
     def on_train_epoch_start(self, epoch: int) -> None:
         """The memory bank does not survive an epoch boundary in the reference."""
         self._reset_memory()
+        self._term_sums, self._term_seen = {}, 0
+
+    def on_train_epoch_end(self, epoch: int) -> dict[str, float]:
+        """Each loss term's epoch mean, weighted by batch size like `train_loss`.
+
+        Recording only: the values are read off with `.item()` after the loss
+        is built, so nothing here touches the graph or the RNG. The prediction
+        hash of the old code path is the check (decisions.md 2026-09-15 asks for
+        exactly that). `loss_task` is the term that is optimised. `loss_l1` is
+        plain, unweighted L1 on every arm, so arms with different task losses can
+        still be compared on one scale. With contrast on, each MMIM term is kept
+        both raw (`loss_nce` ...) and as the share that entered the total
+        (`contrib_nce` ..., signed, coefficient applied).
+        """
+        seen = max(self._term_seen, 1)
+        return {name: total / seen for name, total in self._term_sums.items()}
+
+    def _record(self, terms: dict[str, torch.Tensor], n: int) -> None:
+        for name, value in terms.items():
+            self._term_sums[name] = self._term_sums.get(name, 0.0) + float(value.detach()) * n
+
 
     def param_groups(self, lr: float, weight_decay: float) -> list[dict]:
         """BERT at a twentieth of the main rate; the MMILB parameters step apart.
@@ -338,14 +379,39 @@ class MMIM(MSAModel):
     def compute_loss(
         self, outputs: dict[str, torch.Tensor], batch: dict[str, torch.Tensor]
     ) -> torch.Tensor:
-        loss = F.l1_loss(outputs["M"], batch["label"])
+        pred, label = outputs["M"], batch["label"]
+        loss = task_losses.task_loss(
+            pred, label, self.task_loss, self.label_weighting,
+            self.weight_k, self.huber_delta, self._inv_freq_table,
+        )
+        recording = self.training and torch.is_grad_enabled()
+        if recording:
+            n = label.numel()
+            self._term_seen += n
+            terms = {"loss_task": loss}
+            if self.task_loss != "l1" or self.label_weighting != "uniform":
+                terms["loss_l1"] = F.l1_loss(pred.detach(), label)
+            else:
+                terms["loss_l1"] = loss
         if not self.contrast:
+            if recording:
+                self._record(terms, n)
             return loss
         loss = loss + self.alpha * outputs["nce"] - self.beta * outputs["lld"]
         # Strictly greater, not >=: the reference reads the memory one batch
         # before it starts subtracting the entropy computed from it.
-        if self._batch > self.mem_size:
+        entropy_on = self._batch > self.mem_size
+        if entropy_on:
             loss = loss - self.beta * outputs["entropy"]
+        if recording:
+            terms.update({
+                "loss_nce": outputs["nce"], "contrib_nce": self.alpha * outputs["nce"],
+                "loss_lld": outputs["lld"], "contrib_lld": -self.beta * outputs["lld"],
+                "loss_entropy": outputs["entropy"],
+                "contrib_entropy": (-self.beta * outputs["entropy"]
+                                    if entropy_on else outputs["entropy"] * 0.0),
+            })
+            self._record(terms, n)
         return loss
 
     def on_train_batch_end(
