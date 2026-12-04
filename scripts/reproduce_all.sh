@@ -54,6 +54,8 @@ RUN_GROUPS=(  # note: not GROUPS — that is a read-only bash builtin (the user'
     bert_mag_mosi
     mmim_mosi
     almt_mosi
+    almt_crosscheck_origcfg
+    almt_crosscheck
     tfn_mosi_ablation_masked
     lmf_mosi_ablation_masked
     mfn_mosi_ablation_realseq
@@ -296,6 +298,15 @@ args_for() {
     # neither implementation ever applies it.
     almt_mosi)
         echo "--model almt --unaligned --seeds 42 43 44 45 46 47 48 49 50 51 --device cuda --optimizer adamw --lr 1e-4 --weight-decay 1e-4 --batch-size 64 --grad-clip 0 --lr-schedule warmup_cosine --epochs 200 --patience 32 --select-on mse" ;;
+    # ALMT cross-machine check (docs/investigations.md#almt-cross-machine-resolved).
+    # origcfg is almt_mosi's own command on five seeds: the one to run on a new
+    # machine. almt_crosscheck is the command the 2026-09-15 handoff prescribed,
+    # which left out adamw / clip 0 / warmup_cosine and so trained on train.py's
+    # defaults -- kept because it documents how the misattribution happened.
+    almt_crosscheck_origcfg)
+        echo "--model almt --unaligned --seeds 42 43 44 45 46 --device cuda --optimizer adamw --lr 1e-4 --weight-decay 1e-4 --batch-size 64 --grad-clip 0 --lr-schedule warmup_cosine --epochs 200 --patience 32 --select-on mse" ;;
+    almt_crosscheck)
+        echo "--model almt --unaligned --seeds 200 201 202 203 204 --device cuda --epochs 200 --batch-size 64 --lr 1e-4 --weight-decay 1e-4 --patience 32 --select-on mse" ;;
     # MMIM: MMSA hyper-parameters. UNALIGNED — each stream keeps its own clock,
     # and the LSTM encoders read every stream at its true final step. lr is the
     # main rate; BERT runs at a twentieth of it (see MMIM.param_groups).
@@ -381,7 +392,7 @@ args_for() {
 jobs_for() {
     case "$1" in
     mult_mosi|mult_mosi_posenc) echo 2 ;;      # ~5.6 GB each
-    misa_mosi|self_mm_mosi|text_bert_mosi|cenet_mosi|tetfn_mosi|bert_mag_mosi|mmim_mosi|almt_mosi) echo 2 ;;   # fine-tuned BERT
+    misa_mosi|self_mm_mosi|text_bert_mosi|cenet_mosi|tetfn_mosi|bert_mag_mosi|mmim_mosi|almt_mosi|almt_crosscheck|almt_crosscheck_origcfg) echo 2 ;;   # fine-tuned BERT
     *) echo 4 ;;                                # the frozen-feature models are small
     esac
 }

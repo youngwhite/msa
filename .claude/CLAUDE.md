@@ -10,17 +10,19 @@
 
 - venv 在 `.venv/`，所有命令用 `.venv/bin/python`
 - **Python 必须是 3.12**。`requirements-lock.txt` 在 3.11 以下解析不了（`networkx==3.6.1`），305 次已入库运行记的全是 3.12.x。系统 python 更老时 `uv python install 3.12.3` 再 `PYTHON=$(uv python find 3.12.3) bash scripts/setup.sh`
-- GPU 是 RTX 3090（Ampere sm_86，2026-09-04 起；此前 RTX 5080、更早 RTX 5070 Ti，都是 Blackwell sm_120）。**PyTorch 用 cu128 轮子**——sm_120 的机器必须如此（PyPI 默认版本没有 sm_120 kernel），sm_86 也兼容，所以这条不随机器改
+- GPU 是 RTX 4070（Ada sm_89，12GB，2026-12-04 起；此前 RTX 3090 sm_86、RTX 5080、更早 RTX 5070 Ti，后两台是 Blackwell sm_120）。**PyTorch 用 cu128 轮子**——sm_120 的机器必须如此（PyPI 默认版本没有 sm_120 kernel），sm_86 也兼容，所以这条不随机器改
 - 数据集（都不入库，sha256 记在 `DatasetSpec.file_sha256`）：`datasets/CMU-MOSI/` 879MB、`datasets/CMU-MOSEI/` **18GB**（aligned 4.7G + unaligned 13.7G）。**`bash scripts/fetch_dataset.sh [mosi|mosei|all]` 下载并校验**。两个坑写在脚本头注释里：不要 `gdown --folder` 整个发布目录（会递归几千个 .mp4 并被 Drive 500 掐断）；超过几 GB 的文件 gdown 处理不了 Drive 的病毒扫描中间页，要走确认令牌 + curl
 - **MOSEI 的维度与 MOSI 不同**：audio 74（MOSI 是 5）、vision 35（MOSI 是 20），split 16326/1871/4659
 - **特征经 `datasets/**/.f32cache/` 的 float32 内存映射旁路读取**（不入库，按需自动重建，见 `src/msa/features.py`）。pickle 里音视频是 float64，直接建张量会两份并存——MOSEI unaligned 实测峰值 22.9GB，把四次长任务喂给了内存看门狗。现在峰值 0.5GB、加载 1s。**MOSEI 的旁路占 8GB 磁盘**，当前余量已降到 15G，训练前先看余量
 - **`NOISE_FLOOR` 按数据集分层**（`check_acceptance.py`），**MOSEI 故意留空**——未测量的数据集会抛异常而不是回退到 MOSI 的值。那个地板是放宽判据的，借用别的数据集等于对判据做了一次没人测量过的改动。用 MOSEI 做验收前必须先测它自己的 LF-LSTM seed 方差
 - **换机器**：`bash scripts/setup.sh` 建环境 + 校验数据 + 跑闸门；完整步骤见 `docs/migration.md`。
-  **2026-09-15 起多一件必做的事，先于任何新实验**：跑
-  `investigations.md#almt-cross-machine` 里那条 ALMT 交叉检查。本机（第三台）实测
-  ALMT 比旧机器差 **0.07 MAE**、训练长度只有**四分之一**（best_epoch 58 → 10-15），
-  已按约定 6 用 `git worktree` 排除代码、归因环境但**未定位**。新机器落在哪一侧，
-  决定的是「全部 14 个模型的已入库数字是否还能当参照」——它们全部产自那台已不可用的机器。
+  ALMT 跨机器核对用 `bash scripts/reproduce_all.sh almt_crosscheck_origcfg`（约 30 分钟），
+  对照 `almt_mosi` 的 0.7151 ± 0.0143。2026-09-15 曾以为第三台机器上 ALMT 差了 0.07，
+  2026-12-04 查明是**命令漏了三个超参、默认值补了进来**，不是机器
+  （`investigations.md#almt-cross-machine-resolved`）。
+- **比较两组运行之前，先逐字段 diff 两边 `result.json` 的 `config`。** `train.py` 对没写的
+  参数静默填默认值，漏一个参数就会让两组运行看起来像「同配置、不同机器」。上面那次误判
+  经过了一次跨机器排查、一次 worktree 隔离都没发现，diff 一下几秒钟就能看出来
 - **不要在仓库目录里用 `uv run`，一律加 `--no-project`。** 它会按 `pyproject.toml`
   重同步 `.venv`（**不是** `requirements-lock.txt`），曾把 torch 升到本机驱动跑不动的
   cu130、把 `transformers` 升过钉死的 5.14.1，共 19 个包。`check_env.py` 抓住了它。

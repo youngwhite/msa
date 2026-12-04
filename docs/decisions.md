@@ -910,6 +910,12 @@ MOSI 上的 seed 标准差是 **0.0143 MAE**（10 seed），远小于 LF-LSTM �
 其余一律沿用已入库 `almt_mosi` 的配置：`--unaligned --epochs 200 --batch-size 64
 --lr 1e-4 --weight-decay 1e-4 --patience 32 --select-on mse`。
 
+> **勘误（2026-12-04，运行后发现，预注册原文不改）：** 上面这行**漏了**
+> `almt_mosi` 的 `--optimizer adamw --grad-clip 0 --lr-schedule warmup_cosine`，
+> 两臂实际以 `train.py` 默认值（adam / 无调度 / grad_clip 1.0）运行，与「沿用
+> `almt_mosi` 的配置」的声明不符。影响见
+> `investigations.md#almt-cross-machine-resolved`。
+
 - **seeds 200-219**（n=20，与既有 42-51、100-159 全部不重叠）
 - **指标**：验证集 MAE 与 Corr，按约定 2 只看验证集
 - **检验**：Welch 单侧（"门控更好"），**BH q=0.10 跨 2 个检验**

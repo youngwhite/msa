@@ -897,9 +897,33 @@ ALMT 的 `_HyperLayer` 里，文本做 query、音频与视觉各做 key/value�
 本机对照臂实测 0.0297，故真实 MDE 是 0.0217。**门槛按实测上抬，不下调。**
 要分辨这个 0.0082，每臂需 n≈97，两臂约 9.4 小时——未做。
 
-**读这组数字前必须先读** [`investigations.md#almt-cross-machine`](investigations.md#almt-cross-machine)：
-本机 ALMT 的绝对水平比旧机器差 0.07、训练长度只有四分之一，已排除代码、归因环境但
-未定位。**两臂同机同代码，比较内部自洽**；但绝对值不可与已入库的 `almt_mosi` 并列。
+**读这组数字前必须先读** [`investigations.md#almt-cross-machine-resolved`](investigations.md#almt-cross-machine-resolved)
+（2026-12-04 更正）：**两臂用的不是发布版 ALMT 的训练配置。** 预注册漏写了
+`--optimizer adamw --grad-clip 0 --lr-schedule warmup_cosine`，两臂实际是
+`train.py` 默认的 `adam / 无调度 / grad_clip 1.0`。原先归因于「换机器」的 0.07 差距
+与 4 倍训练长度，全部来自这个配置差异。
+
+- **两臂同机、同代码、同配置，内部比较仍然有效**，「未检出」的判定不变。
+- 但它回答的是「默认值配置下的 ALMT 加门控是否更好」，**不是**「发布版 ALMT 加门控
+  是否更好」。`alpha=0` 逐比特等于发布版只对模型代码成立。
+- 检出力不足也由此解释：原配置在本机的 seed sd 是 0.0129，与预注册假设的 0.0143 一致；
+  默认值配置的 sd 是 0.0297。**若要重做这个问题，应在原配置下重跑两臂**，那时 n=20
+  的 MDE 回到预注册的 0.0114 附近。
+- 绝对值不可与已入库的 `almt_mosi` 并列。
+
+## ALMT 跨机器核对（2026-12-04，第四台机器）
+
+RTX 4070（sm_89），MOSI unaligned。详见
+[`investigations.md#almt-cross-machine-resolved`](investigations.md#almt-cross-machine-resolved)。
+
+| 组 | 配置 | seeds | valid MAE | test MAE | test Corr | best_epoch 中位 |
+|---|---|---|---|---|---|---|
+| `almt_mosi`（旧机器，入库） | 原配置 | 42-51 | 0.7151 ± 0.0143 | 0.7404 ± 0.0192 | 0.7853 ± 0.0083 | 58 |
+| `almt_crosscheck_origcfg` | 原配置 | 42-46 | **0.7148 ± 0.0129** | **0.7448 ± 0.0068** | **0.7839 ± 0.0033** | 40 |
+| `almt_crosscheck` | `train.py` 默认值 | 200-204 | 0.7769 ± 0.0123 | 0.8367 ± 0.0468 | 0.7486 ± 0.0233 | 13 |
+
+**同配置跨机器对得上，ALMT 的已入库数字在第四台机器上重现成立。** 重现：
+`bash scripts/reproduce_all.sh almt_crosscheck_origcfg` 与 `... almt_crosscheck`。
 
 重现：`scripts/gate_experiment.py`。
 

@@ -129,7 +129,7 @@ python scripts/check_acceptance.py --all         # 全部有参照的组
 
 ## 当前进度与下一步
 
-**本节是会话之间的交接点，每完成一件事就更新它。** 最后更新：2026-09-05。
+**本节是会话之间的交接点，每完成一件事就更新它。** 最后更新：2026-12-04。
 
 ### 第 1 阶段（复现）进度：14 个模型全部通过
 
@@ -360,9 +360,9 @@ n=20   0.0310    0.0039
 1. `bash scripts/setup.sh` → `bash scripts/check_all.sh`。**12 道闸门必须全绿**才往下走。
    `check_env.py` 那道尤其要看——它抓住过一次静默的环境漂移
    （[`#uv-run-resync`](investigations.md#uv-run-resync)）。
-2. **ALMT 交叉检查**，命令与判读见
-   [`#almt-cross-machine`](investigations.md#almt-cross-machine)。这决定已入库的
-   14 个模型数字还能不能当参照，**先于任何新实验**。
+2. ~~**ALMT 交叉检查**~~ **已于 2026-12-04 在第四台机器上了结**：那 0.07 的差距是
+   训练配置不一致，不是机器。见下方「第四台机器」一节。以后换机器用
+   `bash scripts/reproduce_all.sh almt_crosscheck_origcfg` 核对即可，原先那条命令作废。
 3. `bash scripts/setup_mmsa_reference.sh`（参照环境）与
    `bash scripts/setup_paper_repros.sh`（ConFEDE / HSCL / UniMSE）。两者产出都不入库，
    换机器必丢。**不重建的代价是约定 5 的等价检查静默失效**——它 SKIP 时也记 PASS。
@@ -373,7 +373,7 @@ n=20   0.0310    0.0039
 |---|---|---|
 | 对比损失 / 自适应权重 | **已完结，结论为负且可信** | 不再推进（用户 2026-09-09 决定） |
 | 8 篇对标 | **已完结**，分档 A3 / B0 / C5 | 无 |
-| QKV 门控 | **已完结，未检出**（效应 0.0082 对 MDE 0.0217） | 要定论需每臂 n≈97、约 9.4 小时；未做 |
+| QKV 门控 | **已完结，未检出**（效应 0.0082 对 MDE 0.0217）。**2026-12-04 发现两臂用的是 `train.py` 默认配置，不是发布版 ALMT 的** | 若重做，先在原配置（adamw / warmup_cosine / clip 0）下重跑两臂，MDE 会回到约 0.0114；未做 |
 | **标签加权 4×3 析因** | **设计已定稿、未运行** | 见 `decisions.md` 2026-09-15 |
 
 ### 标签加权那条线，接手要点
@@ -393,3 +393,28 @@ n=20   0.0310    0.0039
 换机器后先量。MOSEI 的 float32 旁路要 **8GB**（派生、按需自动重建，已在本机删除以腾
 空间）；MOSEI 数据本身 18GB，MOSI 879MB。本机后期一直在 8-9G 余量上运行，多次逼近
 红线——`check_all.sh` 每次都会报余量，低于 3G 转红。
+
+## 第四台机器（2026-12-04）
+
+**RTX 4070（Ada sm_89，12GB）+ i7-13700F**，`/home/impulse/work/wang/msa`，盘 1.8T（约 1T 可用）。
+系统 python 就是 3.12.3。`setup.sh` 一次建成；MOSI 与 MOSEI 是从用户的 Mac 拷过来的
+（Google Drive 当时报配额限制，`fetch_dataset.sh` 下不了），sha256 全部吻合。
+参照环境已重建，ALMT 与 MMIM 两道等价检查 max abs diff 均为 0。**12 道闸门全绿**，
+lf_lstm 与 tfn 的 `check_repro` 双跑逐比特一致。
+
+**ALMT 跨机器差异已了结：是配置，不是机器。** 2026-09-15 的交接要求新机器先跑一条
+ALMT 交叉检查，但那条命令漏了 `almt_mosi` 的 `adamw / warmup_cosine / grad_clip 0`，
+跑出来的是 `train.py` 默认配置。用原配置重跑，本机 valid MAE **0.7148 ± 0.0129**，
+对旧机器 0.7151 ± 0.0143。**已入库的 14 个模型数字不受牵连。** 全过程与教训见
+[`investigations.md#almt-cross-machine-resolved`](investigations.md#almt-cross-machine-resolved)。
+
+连带影响：QKV 门控那组实验的两臂也是默认配置下跑的，内部比较有效，但测的不是发布版
+ALMT 的训练方式（`experiments.md` 已注明）。
+
+**显存只有 12GB**（3090 是 24GB）。`reproduce_all.sh` 的 `jobs_for()` 按 16.3GB 卡标定，
+BERT 系模型 `JOBS=auto` 会并发 2 个；ALMT 单个 seed 在本机能跑，并发前先看显存。
+
+### 下一步
+
+仍是上面「换服务器前的交接」里的**标签加权 4×3 析因**：先补分项损失记录（纯增记录，
+用预测哈希验收没改数值），再按 `decisions.md` 2026-09-15 的定稿网格运行。

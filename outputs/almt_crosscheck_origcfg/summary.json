@@ -1,0 +1,239 @@
+{
+  "model": "almt",
+  "dataset": "CMU-MOSI",
+  "aligned": false,
+  "seeds": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "cli": {
+    "list_models": false,
+    "model": "almt",
+    "dataset": "mosi",
+    "unaligned": true,
+    "seeds": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ],
+    "epochs": 200,
+    "batch_size": 64,
+    "lr": 0.0001,
+    "weight_decay": 0.0001,
+    "grad_clip": 0.0,
+    "clip_mode": "norm",
+    "optimizer": "adamw",
+    "lr_schedule": "warmup_cosine",
+    "lr_schedule_factor": 0.1,
+    "lr_schedule_patience": 5,
+    "accumulate_steps": 1,
+    "patience": 32,
+    "select_on": "mse",
+    "select_reduction": "sample",
+    "model_arg": [],
+    "num_workers": 0,
+    "num_threads": null,
+    "device": "cuda",
+    "deterministic": true,
+    "deterministic_warn_only": false,
+    "keep_checkpoint": false,
+    "run_group": "almt_crosscheck_origcfg",
+    "quiet": false,
+    "freeze_prefix": [],
+    "init_from": null,
+    "list_losses": false,
+    "contrastive": [],
+    "contrastive_lambda": 0.1,
+    "contrastive_arg": [],
+    "projection_dim": 64,
+    "weight_scheme": "equal",
+    "weight_window": 10,
+    "weight_floor": 0.05,
+    "favour": null,
+    "favour_target": 0.7,
+    "favour_end_fraction": 1.0,
+    "normalise_terms": true
+  },
+  "model_kwargs": {},
+  "config": {
+    "epochs": 200,
+    "lr": 0.0001,
+    "weight_decay": 0.0001,
+    "grad_clip": 0.0,
+    "clip_mode": "norm",
+    "optimizer": "adamw",
+    "lr_schedule": "warmup_cosine",
+    "lr_schedule_factor": 0.1,
+    "lr_schedule_patience": 5,
+    "accumulate_steps": 1,
+    "patience": 32,
+    "select_on": "mse",
+    "select_reduction": "sample",
+    "seed": 42,
+    "keep_checkpoint": false
+  },
+  "env": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "torch": "2.11.0+cu128",
+    "numpy": "2.5.1",
+    "transformers": "5.14.1",
+    "cuda_version": "12.8",
+    "cuda_available": true,
+    "mps_available": false,
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13700F",
+    "cpu_capability": "AVX2",
+    "cpu_threads": 16,
+    "cudnn_version": 91900,
+    "cudnn_deterministic": true,
+    "cublas_workspace_config": ":4096:8",
+    "deterministic_algorithms": true,
+    "git": {
+      "commit": "0bc595fdaaac58ace52d14f10da4e66ad913d20c",
+      "dirty": false
+    },
+    "device": "cuda",
+    "device_description": "cuda:0 NVIDIA GeForce RTX 4070 (sm_89)"
+  },
+  "summary": {
+    "mae": {
+      "mean": 0.7447763846769017,
+      "std": 0.006751526267579605,
+      "min": 0.7361369650191886,
+      "max": 0.7516030155871682,
+      "n": 5,
+      "per_seed": {
+        "42": 0.7516030155871682,
+        "43": 0.7361369650191886,
+        "44": 0.7390841960733208,
+        "45": 0.7490420071272391,
+        "46": 0.7480157395775916
+      }
+    },
+    "mse": {
+      "mean": 1.025920871114933,
+      "std": 0.011593686535470257,
+      "min": 1.0073817449391103,
+      "max": 1.0351276547327497,
+      "n": 5,
+      "per_seed": {
+        "42": 1.0332984633921458,
+        "43": 1.0320388110999592,
+        "44": 1.0073817449391103,
+        "45": 1.0217576814107001,
+        "46": 1.0351276547327497
+      }
+    },
+    "corr": {
+      "mean": 0.7839167859807376,
+      "std": 0.0032539487248102327,
+      "min": 0.7796977559868893,
+      "max": 0.7887769348523586,
+      "n": 5,
+      "per_seed": {
+        "42": 0.7830193385700357,
+        "43": 0.7842608252782896,
+        "44": 0.7796977559868893,
+        "45": 0.7838290752161144,
+        "46": 0.7887769348523586
+      }
+    },
+    "acc7": {
+      "mean": 0.4408163265306122,
+      "std": 0.007111551555481318,
+      "min": 0.4314868804664723,
+      "max": 0.45043731778425655,
+      "n": 5,
+      "per_seed": {
+        "42": 0.4314868804664723,
+        "43": 0.4387755102040816,
+        "44": 0.4446064139941691,
+        "45": 0.4387755102040816,
+        "46": 0.45043731778425655
+      }
+    },
+    "acc5": {
+      "mean": 0.4979591836734694,
+      "std": 0.006567860248436632,
+      "min": 0.4868804664723032,
+      "max": 0.5043731778425656,
+      "n": 5,
+      "per_seed": {
+        "42": 0.4868804664723032,
+        "43": 0.5043731778425656,
+        "44": 0.5,
+        "45": 0.49854227405247814,
+        "46": 0.5
+      }
+    },
+    "acc2_has0": {
+      "mean": 0.8206997084548104,
+      "std": 0.0091616655174756,
+      "min": 0.8090379008746356,
+      "max": 0.8309037900874635,
+      "n": 5,
+      "per_seed": {
+        "42": 0.8309037900874635,
+        "43": 0.8134110787172012,
+        "44": 0.8236151603498543,
+        "45": 0.8090379008746356,
+        "46": 0.826530612244898
+      }
+    },
+    "f1_has0": {
+      "mean": 0.8204234635499301,
+      "std": 0.009411208689612004,
+      "min": 0.8086619125964741,
+      "max": 0.8310893790681179,
+      "n": 5,
+      "per_seed": {
+        "42": 0.8310893790681179,
+        "43": 0.8129260764261292,
+        "44": 0.8225919793770033,
+        "45": 0.8086619125964741,
+        "46": 0.8268479702819254
+      }
+    },
+    "acc2_non0": {
+      "mean": 0.8362804878048781,
+      "std": 0.008251444269953903,
+      "min": 0.8262195121951219,
+      "max": 0.8460365853658537,
+      "n": 5,
+      "per_seed": {
+        "42": 0.8429878048780488,
+        "43": 0.8307926829268293,
+        "44": 0.8460365853658537,
+        "45": 0.8262195121951219,
+        "46": 0.8353658536585366
+      }
+    },
+    "f1_non0": {
+      "mean": 0.8365750762661953,
+      "std": 0.008193379323954858,
+      "min": 0.8264572058714508,
+      "max": 0.8457558524665792,
+      "n": 5,
+      "per_seed": {
+        "42": 0.8436180396580675,
+        "43": 0.8309121844502951,
+        "44": 0.8457558524665792,
+        "45": 0.8264572058714508,
+        "46": 0.8361320988845842
+      }
+    }
+  },
+  "checksums": {
+    "42": "10bb90711da98b8e",
+    "43": "f248d1c01756d580",
+    "44": "a6541745ed002b3a",
+    "45": "14a9c054c45bf306",
+    "46": "8dd9234b1521eac4"
+  }
+}
